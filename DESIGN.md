@@ -1,6 +1,6 @@
 # `curatorplug-atrium-reversibility` — Design
 
-**Status:** v0.1 — DRAFT, awaiting Jake's ratification of DM-1 through DM-4. No code has been written; the project directory exists but no `pyproject.toml`, no `src/`, no git repo. Once the DMs are ratified, this doc flips to v0.2 RATIFIED and the implementation work in §6 is cleared to start (P1 lands as Curator v1.2.0; P2 + P3 land in this package).
+**Status:** v0.2 — RATIFIED 2026-05-08. Jake ratified all 4 DMs as recommended ("continue" against the explicit `ratify`-default convention, same pattern as atrium-safety + PLUGIN_INIT + CURATOR_AUDIT_EVENT). Implementation cleared to begin. P1 lands as Curator v1.2.0; P2 lands as `curatorplug-atrium-reversibility` v0.1.0; P3 is regression sweep + doc updates.
 **Date:** 2026-05-08
 **Authority:** Subordinate to Atrium `CONSTITUTION.md`. Implements Constitution **Principle 3 (Reversibility)** as a *cross-cutting enforcement layer* over Curator's destructive operations — paralleling how `curatorplug-atrium-safety` implements Principle 2 (Hash-Verify-Before-Move).
 **Companion documents:**
@@ -78,7 +78,7 @@ Options:
 
 Rationale: Operational reversibility means "we can get the file back." Metadata in an audit log tells the user what they had; it doesn't give it back. Curator already maintains the hash-dup index (`lineage_hash_dup` core plugin) for deduplication purposes, so querying it costs essentially nothing. (a) is too weak — a user who only has audit-log evidence of a deleted unique file is still bereft of the file. (c) is unnecessary complexity for a v0.1.0 plugin.
 
-**RATIFICATION STATUS:** ⚠ AWAITING JAKE.
+**RATIFICATION STATUS:** ✅ RATIFIED 2026-05-08 by Jake. Operational reversibility is defined as bytes-preserved-elsewhere: a duplicate file (same `xxh3_128`) must exist in another Curator-indexed source. Audit-log presence alone is metadata-without-recovery and does not satisfy Principle 3.
 
 ### DM-2 — Scope of enforcement
 
@@ -94,7 +94,7 @@ Options:
 
 Rationale: Trash purge is the only Curator operation that *definitionally* destroys bytes with no opportunity to undo. Migration always leaves the source in place until verify succeeds; lineage-prune affects metadata not bytes; same-name conflicts already error out. Starting with the clearest gap means the plugin ships fast, the user experience is predictable, and future expansion (migration-without-keep, future delete operations) becomes its own scoped DM cycle. (a) overreaches; (c) is premature optimization.
 
-**RATIFICATION STATUS:** ⚠ AWAITING JAKE.
+**RATIFICATION STATUS:** ✅ RATIFIED 2026-05-08 by Jake. v0.1.0 enforces just trash purge (`CleanupService.purge_trash`). Other potentially-destructive operations (migration-without-keep, lineage-prune-with-bytes-loss) are out of scope for v0.1.0 and tracked in §7 deferrals; each is its own future DM cycle.
 
 ### DM-3 — Verification mechanism for "bytes preserved elsewhere"
 
@@ -110,7 +110,7 @@ Options:
 
 Rationale: Curator already maintains the `lineage_hash_dup` core plugin which populates exact-match relationships at scan time. The plugin reuses this infrastructure with a one-line query. (b) is more general but slower (lineage walks can be O(file count) in pathological cases); also, (a) IS a special case of (b) since exact hash duplicates are the simplest lineage relationship. (c) imposes external configuration burden on the user and creates a dependency on infrastructure Curator doesn't currently manage. For v0.1.0, (a) is the cheapest verification with the strongest guarantee (hash equality is a real guarantee that bytes survive).
 
-**RATIFICATION STATUS:** ⚠ AWAITING JAKE.
+**RATIFICATION STATUS:** ✅ RATIFIED 2026-05-08 by Jake. Plugin queries `file_repo.find_by_hash(xxh3_128)` for hash-dup entries. If any entry exists with a different `source_id` than the trashed file, the bytes survive elsewhere and the purge is approved. Reuses Curator's existing `lineage_hash_dup` core-plugin index — no new state.
 
 ### DM-4 — Strict-mode opt-in mechanism
 
@@ -126,11 +126,11 @@ Options:
 
 Rationale: Cross-plugin consistency. Once Jake learns the `CURATORPLUG_ATRIUM_*_STRICT` pattern from atrium-safety, every future atrium-* plugin follows it. (b) is more granular but adds CLI surface and forces every invocation to remember the flag. (c) is the right long-term answer but requires plugin-config integration that doesn't exist yet (atrium-safety's DESIGN.md also defers this to "v0.3.0+ candidate"). For v0.1.0, (a) is the simplest path and consistent with the established pattern.
 
-**RATIFICATION STATUS:** ⚠ AWAITING JAKE.
+**RATIFICATION STATUS:** ✅ RATIFIED 2026-05-08 by Jake. Strict mode is enabled by setting `CURATORPLUG_ATRIUM_REVERSIBILITY_STRICT=1` (or `true`/`yes`/`on`, case-insensitive). Read at plugin instantiation, mirrors `CURATORPLUG_ATRIUM_SAFETY_STRICT`.
 
 ---
 
-## 4. Module structure (assuming DM-1 = b, DM-3 = a, DM-4 = a)
+## 4. Module structure (DMs ratified: DM-1 = b, DM-3 = a, DM-4 = a)
 
 Mirrors `curatorplug-atrium-safety`'s structure for consistency:
 
@@ -257,3 +257,4 @@ These capabilities are intentionally OUT of scope for this design. Each is its o
 ## 9. Revision log
 
 - **2026-05-08 v0.1** — first issued. Captures: §1 scope (the gap CleanupService.purge_trash represents in Constitution Principle 3 enforcement; what the plugin DOES via hash-dup index lookup; what it's NOT), §2 six invariants (additive Curator-side, TrashService untouched, lax default, refusals-not-crashes, no new state, audit-via-existing-hookspec), §3 four DMs (operational definition, scope, verification mechanism, strict-mode opt-in) with recommendations awaiting Jake's ratification, §4 module structure mirroring atrium-safety, §5 hook surface (one new Curator-side hookspec required as prerequisite), §6 ~3.0h three-session implementation plan (P1 Curator v1.2.0, P2 plugin v0.1.0, P3 regression + docs), §7 explicit v0.1.0 deferrals (6 items), §8 cross-references. Project directory created at `C:\Users\jmlee\Desktop\AL\curatorplug-atrium-reversibility\` with this DESIGN.md as the only file (no `pyproject.toml`, no `src/`, no git repo yet). Next step: Jake reviews DMs → ratifies (or modifies) → doc flips to v0.2 RATIFIED → P1 (Curator v1.2.0) lands → P2 (plugin v0.1.0) lands → P3 (regression + docs) lands.
+- **2026-05-08 v0.2** — RATIFIED. Jake ratified all 4 DM recommendations (DM-1 through DM-4) as written without modification (same `ratify`-default-on-`continue` convention used by all prior atrium-* + PLUGIN_INIT + CURATOR_AUDIT_EVENT plans). Doc status flips from "design proposal" to "approved spec"; P1 implementation cleared to begin. SPOF-mitigation: at this point the project's directory was promoted from a flat folder to a local `git init`'d repository (commit 3f10d0e was the first commit — DESIGN.md v0.1 + .gitignore). GitHub remote will be added during P2 once `pyproject.toml` + `src/` are scaffolded. No structural changes to the design — only ratification-status flips on each DM, the §4 header (now reads "DMs ratified"), and this revision-log entry.
